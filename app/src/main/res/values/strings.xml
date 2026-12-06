@@ -631,6 +631,9 @@
     <string name="reader_theme_auto_detail">Automatic follows the app theme: dark pages when the app is dark, light when it is not.</string>
     <string name="reader_theme_light">Light</string>
     <string name="reader_theme_sepia">Sepia</string>
+    <string name="reader_theme_lemon">Lemon green</string>
+    <string name="reader_theme_pine">Pine green</string>
+    <string name="reader_theme_sky">Light blue</string>
     <string name="reader_theme_dark">Dark</string>
     <string name="reader_theme_black">Black</string>
     <string name="reader_font_literata" translatable="false">Literata</string>

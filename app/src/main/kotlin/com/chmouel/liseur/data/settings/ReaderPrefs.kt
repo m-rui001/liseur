@@ -106,6 +106,25 @@ enum class ReaderTheme(
 ) {
     LIGHT("light", "Light", Color(0xFFFFFFFF), Color(0xFF1A1A1A)),
     SEPIA("sepia", "Sepia", Color(0xFFF6EFDF), Color(0xFF3D3229)),
+
+    /*
+     * The three tinted papers. Every one is a light page with dark ink,
+     * so they sit with Light and Sepia rather than with the night pages,
+     * and `resolve(appIsDark)` never picks them for "follow the app":
+     * they are a taste, not a lighting condition.
+     *
+     * The ink of each is the same hue as its paper pushed down the
+     * lightness range until the body text clears WCAG 4.5:1 on the page
+     * itself and on every surface `readingColorScheme` derives from it,
+     * and until the app's leather accent and its error red still clear
+     * 4.5:1 on the bare page. `ReadingColorSchemeTest` measures all of
+     * that for every theme in this enum, so these values are checked
+     * rather than eyeballed — which is why a new tint can be added here
+     * and simply run through the suite.
+     */
+    LEMON("lemon", "Lemon green", Color(0xFFE8F2C6), Color(0xFF25330F)),
+    PINE("pine", "Pine green", Color(0xFFCFE5D6), Color(0xFF163024)),
+    SKY("sky", "Light blue", Color(0xFFD8EAF6), Color(0xFF15293A)),
     DARK("dark", "Dark", Color(0xFF1F1F1F), Color(0xFFCECECE)),
     BLACK("black", "Black", Color(0xFF000000), Color(0xFFB8B8B8)),
     ;
@@ -122,7 +141,7 @@ enum class ReaderTheme(
      */
     val isDarkPage: Boolean
         get() = when (this) {
-            LIGHT, SEPIA -> false
+            LIGHT, SEPIA, LEMON, PINE, SKY -> false
             DARK, BLACK -> true
         }
 
@@ -155,6 +174,9 @@ enum class ReaderThemeChoice(val id: String, val palette: ReaderTheme?) {
     FOLLOW_APP("follow_app", null),
     LIGHT("light", ReaderTheme.LIGHT),
     SEPIA("sepia", ReaderTheme.SEPIA),
+    LEMON("lemon", ReaderTheme.LEMON),
+    PINE("pine", ReaderTheme.PINE),
+    SKY("sky", ReaderTheme.SKY),
     DARK("dark", ReaderTheme.DARK),
     BLACK("black", ReaderTheme.BLACK),
     ;

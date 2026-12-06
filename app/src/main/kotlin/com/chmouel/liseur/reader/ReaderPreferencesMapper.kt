@@ -68,7 +68,11 @@ fun ReaderPrefs.toEpubPreferences(
         fontSize = prefs.fontSize,
         scroll = scroll,
         theme = when (theme) {
-            ReaderTheme.LIGHT -> Theme.LIGHT
+            // The tinted papers are light pages with dark ink, and
+            // Readium has no theme of its own for them: they ride on
+            // LIGHT exactly the way BLACK rides on DARK, and what tells
+            // them apart is the background and text colour sent below.
+            ReaderTheme.LIGHT, ReaderTheme.LEMON, ReaderTheme.PINE, ReaderTheme.SKY -> Theme.LIGHT
             ReaderTheme.SEPIA -> Theme.SEPIA
             ReaderTheme.DARK, ReaderTheme.BLACK -> Theme.DARK
         },

@@ -615,6 +615,9 @@
     <string name="reader_theme_auto_detail">Automatisch folgt dem App-Design: dunkle Seiten, wenn die App dunkel ist, helle, wenn nicht.</string>
     <string name="reader_theme_light">Hell</string>
     <string name="reader_theme_sepia">Sepia</string>
+    <string name="reader_theme_lemon">Zitronengrün</string>
+    <string name="reader_theme_pine">Kieferngrün</string>
+    <string name="reader_theme_sky">Hellblau</string>
     <string name="reader_theme_dark">Dunkel</string>
     <string name="reader_theme_black">Schwarz</string>
     <string name="reader_font_publisher">Verlagsschrift</string>

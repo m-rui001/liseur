@@ -696,6 +696,9 @@ val ReaderThemeChoice.label: Int
         ReaderThemeChoice.FOLLOW_APP -> R.string.reader_theme_auto
         ReaderThemeChoice.LIGHT -> R.string.reader_theme_light
         ReaderThemeChoice.SEPIA -> R.string.reader_theme_sepia
+        ReaderThemeChoice.LEMON -> R.string.reader_theme_lemon
+        ReaderThemeChoice.PINE -> R.string.reader_theme_pine
+        ReaderThemeChoice.SKY -> R.string.reader_theme_sky
         ReaderThemeChoice.DARK -> R.string.reader_theme_dark
         ReaderThemeChoice.BLACK -> R.string.reader_theme_black
     }

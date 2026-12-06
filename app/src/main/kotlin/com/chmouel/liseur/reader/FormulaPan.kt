@@ -325,7 +325,7 @@ internal object FormulaPan {
                 right = json.optBoolean("r"),
                 math = json.optBoolean("p"),
             )
-            return if (one.id >= 0 && one.pannable) listOf(one) else null
+            return if (one.id in 0 until MAX_CANDIDATES && one.pannable) listOf(one) else null
         }
         val idx = json.optJSONArray("c") ?: return null
         val masks = json.optJSONArray("m") ?: return null
@@ -334,7 +334,12 @@ internal object FormulaPan {
         for (q in 0 until idx.length()) {
             val i = idx.optInt(q, -1)
             val mask = masks.optInt(q, -1)
-            if (i < 0 || mask <= 0 || mask > 7) return null
+            // The upper bound is the same one the list length gets: an
+            // id is an index into the page's own handle array, so one
+            // past its end names a handle that was never handed out.
+            // Taking it at its word claims the drag and then finds no
+            // range to move, which swallows a page turn for nothing.
+            if (i !in 0 until MAX_CANDIDATES || mask <= 0 || mask > 7) return null
             hits += Hit(
                 id = i,
                 left = mask and 1 != 0,

@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * A page being curled off the book by a finger, and finished or put
@@ -89,6 +90,18 @@ class PageCurlState(private val scope: CoroutineScope) {
      */
     private var settled by mutableStateOf(false)
     private var running: Job? = null
+
+    /**
+     * The wait [begin] armed for the page to arrive, kept separately
+     * from [running] so that letting go does not throw it away.
+     *
+     * A finger that flicks — down and up again before the navigator has
+     * answered — used to cancel this and settle at once, which is the
+     * very case the gate was added for: the snapshot peels off a page
+     * that has not turned yet, the reader watches the old page, and then
+     * it lurches over. [settle] joins this instead of cancelling it.
+     */
+    private var arrival: Job? = null
     private var settleToken = 0L
 
     val isRunning: Boolean get() = page != null
@@ -105,6 +118,7 @@ class PageCurlState(private val scope: CoroutineScope) {
         pageReady: suspend () -> Unit = {},
     ) {
         running?.cancel()
+        arrival?.cancel()
         val token = ++settleToken
         this.grabY = grabY
         this.movesLeft = movesLeft
@@ -114,7 +128,7 @@ class PageCurlState(private val scope: CoroutineScope) {
         settled = false
         held = true
         page = bitmap
-        running = scope.launch {
+        arrival = scope.launch {
             // A begin the reader has already abandoned, or a newer turn,
             // must not settle the snapshot it no longer owns; every begin
             // bumps the token and a superseded one leaves [settled] alone.
@@ -152,12 +166,21 @@ class PageCurlState(private val scope: CoroutineScope) {
     fun drop() {
         held = false
         running?.cancel()
+        arrival?.cancel()
         page = null
     }
 
     private fun settle(to: Float, velocity: Float, then: () -> Unit) {
+        // Joined, not cancelled: the finger letting go early must not be
+        // what decides the page has arrived. Bounded all the same, so a
+        // caller whose [pageReady] never answers cannot hold the sheet
+        // flat for ever — the bound is the old frame-count guess, which
+        // is no worse than the behaviour this replaced, and a [pageReady]
+        // that answers at once costs nothing here.
+        val pending = arrival
         running?.cancel()
         running = scope.launch {
+            withTimeoutOrNull(ARRIVAL_JOIN_MS) { pending?.join() }
             settled = true
             Animatable(travel).animateTo(
                 targetValue = to,
@@ -175,6 +198,16 @@ class PageCurlState(private val scope: CoroutineScope) {
 
     private companion object {
         const val SETTLE_STIFFNESS = 600f
+
+        /**
+         * How long a released curl waits for the arrival answer before
+         * revealing anyway.
+         *
+         * The caller's own wait is already bounded and normally resolves
+         * well inside this; it is here so that `settle` cannot be left
+         * hanging by a wait that is not.
+         */
+        const val ARRIVAL_JOIN_MS = 500L
     }
 }
 

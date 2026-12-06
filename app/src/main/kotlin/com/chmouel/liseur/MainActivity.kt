@@ -194,9 +194,25 @@ private fun Context.uriIsReadable(uri: String): Boolean {
     // document or a revoked permission refuses it. A provider that
     // serves the document only as a stream says so through a subtype
     // the file-descriptor call throws on, so the stream is tried too.
-    return runCatching { contentResolver.openFileDescriptor(parsed, "r")?.close() }
-        .recoverCatching { contentResolver.openInputStream(parsed)?.close() }
-        .isSuccess
+    //
+    // A *null* answer is a refusal, not a success. Both calls are
+    // documented to return null when the provider has nothing to hand
+    // over, and closing nothing throws nothing — so asking "did this
+    // throw" lets a document the provider no longer serves through as
+    // readable, which is exactly the reader that cannot open anything
+    // this guard exists to keep the reader out of. The stream fallback
+    // therefore has to be reached by a null as well as by a throw.
+    val descriptor = runCatching {
+        contentResolver.openFileDescriptor(parsed, "r")
+    }.getOrNull()
+    if (descriptor != null) {
+        runCatching { descriptor.close() }
+        return true
+    }
+    val stream = runCatching { contentResolver.openInputStream(parsed) }.getOrNull()
+        ?: return false
+    runCatching { stream.close() }
+    return true
 }
 
 private enum class Screen {

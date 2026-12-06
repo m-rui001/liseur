@@ -605,6 +605,9 @@
     <string name="reader_theme_auto_detail">Automatique suit le thème de l\'appli : pages sombres quand l\'appli est sombre, claires sinon.</string>
     <string name="reader_theme_light">Clair</string>
     <string name="reader_theme_sepia">Sépia</string>
+    <string name="reader_theme_lemon">Vert citron</string>
+    <string name="reader_theme_pine">Vert pin</string>
+    <string name="reader_theme_sky">Bleu clair</string>
     <string name="reader_theme_dark">Sombre</string>
     <string name="reader_theme_black">Noir</string>
     <string name="reader_font_publisher">Police de l\'éditeur</string>

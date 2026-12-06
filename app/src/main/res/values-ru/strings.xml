@@ -637,6 +637,9 @@
     <string name="reader_theme_auto_detail">Автоматически следует теме приложения: тёмные страницы, когда приложение тёмное, светлые — когда нет.</string>
     <string name="reader_theme_light">Светлая</string>
     <string name="reader_theme_sepia">Сепия</string>
+    <string name="reader_theme_lemon">Лимонная</string>
+    <string name="reader_theme_pine">Сосновая</string>
+    <string name="reader_theme_sky">Голубая</string>
     <string name="reader_theme_dark">Тёмная</string>
     <string name="reader_theme_black">Чёрная</string>
     <string name="reader_font_publisher">Шрифт издателя</string>

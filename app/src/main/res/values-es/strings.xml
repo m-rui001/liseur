@@ -605,6 +605,9 @@
     <string name="reader_theme_auto_detail">Automático sigue el tema de la app: páginas oscuras cuando la app es oscura, claras cuando no lo es.</string>
     <string name="reader_theme_light">Claro</string>
     <string name="reader_theme_sepia">Sepia</string>
+    <string name="reader_theme_lemon">Verde limón</string>
+    <string name="reader_theme_pine">Verde pino</string>
+    <string name="reader_theme_sky">Azul claro</string>
     <string name="reader_theme_dark">Oscuro</string>
     <string name="reader_theme_black">Negro</string>
     <string name="reader_font_publisher">Fuente del editor</string>
