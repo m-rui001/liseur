@@ -1,0 +1,3 @@
+Three new reading papers: lemon green, pine green and light blue. Each is a light page with dark ink, measured for contrast against its own paper, the chrome raised on it, and the app's accents.
+
+Fixes: a fast flick no longer peels the page curl off a page that has not turned yet; a book deleted outside the app is no longer treated as readable; a formula drag no longer claims a handle that does not exist and swallows a page turn; the release workflow no longer fails without signing secrets.
