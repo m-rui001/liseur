@@ -1,6 +1,5 @@
 package com.chmouel.liseur.ui.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +18,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -28,10 +28,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chmouel.liseur.R
@@ -137,7 +137,7 @@ fun ReadingAppearanceScreen(
                 )
                 ReadingThemeRow(
                     selected = prefs.themeChoice,
-                    resolved = resolved,
+                    appIsDark = appIsDark,
                     onSelected = onTheme,
                 )
                 ReadingFontSizeSlider(
@@ -215,9 +215,14 @@ fun ReadingAppearanceScreen(
  * not see — is on the screen where the setting is. The size, spacing
  * and margins are the real ones; the brightness is not, since it is the
  * screen's and not the page's.
+ *
+ * Internal rather than private so `ReadingPreviewRenderTest` can draw it
+ * and look at the pixels: a preview whose text has gone faint is not
+ * something a pure-JVM test can see, and it is not something a person
+ * reliably notices either — they see a card with a paper colour on it.
  */
 @Composable
-private fun ReadingPreview(
+internal fun ReadingPreview(
     prefs: ReaderPrefs,
     theme: ReaderTheme,
     imported: List<UserFont>,
@@ -231,22 +236,32 @@ private fun ReadingPreview(
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ReadingSectionLabel(stringResource(R.string.reader_preview_title))
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(theme.background)
-                .padding(
+        // A Surface rather than a Box with a background, for the same
+        // reason the swatches in ReadingThemeRow are Surfaces: it is what
+        // puts the ink into LocalContentColor as well as onto the paper,
+        // so the two colours arrive at the text through one mechanism
+        // instead of two that can drift apart.
+        Surface(
+            // Named so `ReadingPreviewRenderTest` can capture the card on
+            // its own: the label above it is app ink, and a test that let
+            // it into the picture would pass on a card with no text on it.
+            modifier = Modifier.fillMaxWidth().testTag(READING_PREVIEW_TAG),
+            color = theme.background,
+            contentColor = theme.foreground,
+            shape = RoundedCornerShape(12.dp),
+        ) {
+            Column(
+                Modifier.padding(
                     horizontal = (24 * (prefs.pageMargins ?: 1.0)).dp,
                     vertical = 20.dp,
                 ),
-        ) {
-            // Two paragraphs rather than one, so paragraph spacing has a
-            // gap to be visible in. Hyphenation and word spacing are not
-            // drawn here — neither shows reliably in this little text,
-            // and a preview that only sometimes tells the truth is worse
-            // than one that does not claim to.
-            Column(verticalArrangement = Arrangement.spacedBy(paragraphGap)) {
+                verticalArrangement = Arrangement.spacedBy(paragraphGap),
+            ) {
+                // Two paragraphs rather than one, so paragraph spacing has a
+                // gap to be visible in. Hyphenation and word spacing are not
+                // drawn here — neither shows reliably in this little text,
+                // and a preview that only sometimes tells the truth is worse
+                // than one that does not claim to.
                 listOf(
                     R.string.reader_preview_body,
                     R.string.reader_preview_body_second,
@@ -266,3 +281,6 @@ private fun ReadingPreview(
         }
     }
 }
+
+/** The preview card, for the rendering test to find. */
+internal const val READING_PREVIEW_TAG = "reading-preview"

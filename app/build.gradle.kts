@@ -46,8 +46,8 @@ android {
         applicationId = "com.chmouel.liseur"
         minSdk = 26
         targetSdk = 37
-        versionCode = 44
-        versionName = "0.19.0"
+        versionCode = 45
+        versionName = "0.20.0"
     }
 
     signingConfigs {
@@ -225,6 +225,13 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
 
     testImplementation(libs.junit)
+    // Rendering tests: a screen that paints a colour wrong is not
+    // something a pure-JVM test can see, and the alternative is a
+    // screenshot a person has to notice. Robolectric's native graphics
+    // draws real pixels, so a captured node can be asserted on.
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
     // The app uses the platform's org.json; unit tests need a real implementation
     // of it because android.jar's is a stub. Test-only, never shipped.
     testImplementation(libs.json)

@@ -4,6 +4,7 @@ import android.os.SystemClock
 import kotlinx.coroutines.delay
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.shared.ExperimentalReadiumApi
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Typesets the mathematics a book wrote in TeX, and makes the parts of it
@@ -787,9 +788,25 @@ internal object MathTypesetting {
         }
     }
 
+    /**
+     * A cancelled caller is let go, as in
+     * [com.chmouel.liseur.reader.footnotes.FootnoteLayout] and
+     * [SelectionHandleFix]: `runCatching` would swallow the cancellation
+     * along with the failures, so a navigator being replaced would read as
+     * a page that failed to answer and the wait below would go on polling
+     * a dead coroutine.
+     */
     @OptIn(ExperimentalReadiumApi::class)
     private suspend fun once(navigator: EpubNavigatorFragment): Result =
-        parse(runCatching { navigator.evaluateJavascript(SCRIPT) }.getOrNull())
+        parse(
+            try {
+                navigator.evaluateJavascript(SCRIPT)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (refused: Exception) {
+                null
+            },
+        )
 
     /**
      * Typesets what is on screen and says whether the page moved.
@@ -802,14 +819,46 @@ internal object MathTypesetting {
      * A caller that only wants to know whether to re-anchor the reader can
      * treat [Result.CHANGED] as the one answer that means yes.
      */
-    internal suspend fun apply(navigator: EpubNavigatorFragment): Result {
-        var result = once(navigator)
-        val deadline = SystemClock.elapsedRealtime() + LOAD_BUDGET_MS
+    internal suspend fun apply(navigator: EpubNavigatorFragment): Result =
+        awaitSettled(
+            budgetMs = LOAD_BUDGET_MS,
+            pollMs = POLL_MS,
+            now = SystemClock::elapsedRealtime,
+            sleep = { delay(it) },
+            poll = { once(navigator) },
+        )
+
+    /**
+     * Waits out a render that is still in flight, and says what the caller
+     * has to do about it.
+     *
+     * The answer at the end of the budget is the whole of this function.
+     * The render is a chain of timer slices inside the page, so a pass that
+     * gives up while it is still painting has *not* been told the page is
+     * where it was: the chain goes on replacing literal TeX with formulas
+     * underneath a reflow scope that has already been closed, the navigator
+     * reads that as a page turn the reader never made, and their place is
+     * never put back. [Result.FAILED] is exactly that lie — it reads as
+     * "nothing moved" — so the budget ends on [Result.CHANGED], which is
+     * the one answer that makes the caller re-anchor.
+     *
+     * Everything but the clock and the delay is a parameter, so that answer
+     * can be tested without a navigator or a web view.
+     */
+    internal suspend fun awaitSettled(
+        budgetMs: Long,
+        pollMs: Long,
+        now: () -> Long,
+        sleep: suspend (Long) -> Unit,
+        poll: suspend () -> Result,
+    ): Result {
+        var result = poll()
+        val deadline = now() + budgetMs
         while (result == Result.LOADING) {
-            val left = deadline - SystemClock.elapsedRealtime()
-            if (left <= 0) return Result.FAILED
-            delay(POLL_MS.coerceAtMost(left))
-            result = once(navigator)
+            val left = deadline - now()
+            if (left <= 0) return Result.CHANGED
+            sleep(pollMs.coerceAtMost(left))
+            result = poll()
         }
         return result
     }

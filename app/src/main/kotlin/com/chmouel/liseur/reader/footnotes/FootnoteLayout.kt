@@ -360,11 +360,31 @@ internal object FootnoteLayout {
         navigator: EpubNavigatorFragment,
         keep: List<String> = emptyList(),
     ): Result {
+        var revealed = false
         for (fragment in keep) {
-            if (fragment.isNotEmpty()) evaluate(navigator, revealScript(fragment))
+            if (fragment.isEmpty()) continue
+            val answer = evaluate(navigator, revealScript(fragment))
+            if (answer?.trim()?.removeSurrounding("\"")?.trim() == "revealed") revealed = true
         }
-        return parse(evaluate(navigator, SCRIPT))
+        return settled(revealed, parse(evaluate(navigator, SCRIPT)))
     }
+
+    /**
+     * What a pass that has just un-hidden a note answers.
+     *
+     * The layout script that runs next cannot see the reveal: the reveal has
+     * already taken the note's attribute off, so there is nothing left in
+     * either its "previously marked" or its "wanted" set, it finds no
+     * difference, and it answers [Result.STABLE]. That would tell the caller
+     * the page has not moved when a `display:none` block has just become
+     * visible and everything under it has shifted — so the caller skips
+     * re-anchoring a page that has moved, and the reader's place is lost.
+     *
+     * Split out so the one decision that matters here can be tested without
+     * a navigator or a web view.
+     */
+    internal fun settled(revealed: Boolean, result: Result): Result =
+        if (revealed && result == Result.STABLE) Result.CHANGED else result
 
     /** Reveals [fragment], returning whether the page may have moved. */
     @OptIn(ExperimentalReadiumApi::class)

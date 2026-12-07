@@ -467,13 +467,24 @@ internal class FormulaPanDrag {
 
     /**
      * Records the range of the box just claimed (or handed at an edge), and the
-     * view width [scalePx] its finger travel is measured in. Null range means
-     * the handle had gone by the time it was asked about, and the pan writes
-     * nothing until the next box is measured.
+     * view width [scalePx] its finger travel is measured in.
+     *
+     * A null range means the handle had gone by the time it was asked about —
+     * or the page refused to answer, which no amount of asking again will
+     * change. There is no next box to wait for: [refused] cannot hand off
+     * without a range to be pinned against, so a claim held on a null range
+     * would consume the touch for the rest of the gesture while writing
+     * nothing at all — no pan, no page turn, no scroll. The claim is dropped
+     * instead, and the touch goes back to whatever it was before.
      */
     internal fun give(range: FormulaPan.Range?, scalePx: Float) {
-        this.range = range
         if (scalePx > 0f) scale = scalePx
+        if (range == null) {
+            release()
+            mode = Mode.PASSED
+            return
+        }
+        this.range = range
     }
 
     /**

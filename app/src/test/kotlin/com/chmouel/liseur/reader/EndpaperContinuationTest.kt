@@ -253,6 +253,20 @@ class EndpaperContinuationTest {
     }
 
     @Test
+    fun `a finished standalone is not waiting on a next volume`() {
+        // Nothing to be "still in progress" about: the book has no series,
+        // so there is no shelf and `completion` is the fallback. Saying the
+        // series has no next volume in the library would name a series the
+        // reader does not own.
+        val one = book("One", 1.0, finished = true, series = "")
+        val offer = continuation(one, listOf(one))
+        assertNull(offer?.seriesName)
+        assertNull(offer?.next)
+        assertNull(offer?.missingIndex)
+        assertFalse(offer?.noNextInLibrary == true)
+    }
+
+    @Test
     fun `an unfinished unnumbered companion is a series still in the library`() {
         val one = book("One", 1.0, finished = true)
         val companion = Book(

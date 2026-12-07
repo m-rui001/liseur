@@ -1,0 +1,3 @@
+The Automatic swatch in Reading appearance now shows what following the app would give you, rather than the paper you are already on.
+
+Fixes: a finished book with no series no longer says its series has no next volume in your library; a note whose id had to be percent-encoded to be linked is found again instead of jumping chapters; a formula pan whose box can no longer be measured gives the touch back instead of swallowing it; a page that un-hides a note now reports that it moved; a wide table refused by a book's Content-Security-Policy is no longer marked on later passes; a mathematics render still painting when its budget runs out no longer reports that the page did not move; cancelling the reader no longer reads as a page that failed to answer.

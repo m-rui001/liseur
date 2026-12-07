@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -289,6 +290,66 @@ class MathTypesettingTest {
         assertTrue(delimiters.contains("\\\\("))
         assertTrue(delimiters.contains("\\\\["))
     }
+
+    @Test
+    fun `a render still in flight when the budget runs out is a page that may have moved`() {
+        // The chain outlives the pass. Answering "nothing happened" would
+        // close the reflow scope over a page that keeps being re-typeset,
+        // and the navigator would read that as a turn the reader never made.
+        var clock = 0L
+        var slept = 0L
+        val answer = runBlocking {
+            MathTypesetting.awaitSettled(
+                budgetMs = 1_000L,
+                pollMs = 80L,
+                now = { clock },
+                sleep = { clock += it; slept += it },
+                poll = { MathTypesetting.Result.LOADING },
+            )
+        }
+        assertEquals(MathTypesetting.Result.CHANGED, answer)
+        // And the wait really was bounded rather than spinning.
+        assertTrue("slept $slept ms of a 1000 ms budget", slept in 1L..1_000L)
+    }
+
+    @Test
+    fun `a render that settles inside the budget is answered for what it did`() {
+        var clock = 0L
+        val answers = ArrayDeque(
+            listOf(
+                MathTypesetting.Result.LOADING,
+                MathTypesetting.Result.LOADING,
+                MathTypesetting.Result.DONE,
+            ),
+        )
+        val answer = runBlocking {
+            MathTypesetting.awaitSettled(
+                budgetMs = 1_000L,
+                pollMs = 80L,
+                now = { clock },
+                sleep = { clock += it },
+                poll = { answers.removeFirst() },
+            )
+        }
+        assertEquals(MathTypesetting.Result.DONE, answer)
+    }
+
+    @Test
+    fun `a page with nothing to do is answered at once and never waited on`() {
+        var polls = 0
+        val answer = runBlocking {
+            MathTypesetting.awaitSettled(
+                budgetMs = 1_000L,
+                pollMs = 80L,
+                now = { 0L },
+                sleep = { error("must not sleep on a settled answer") },
+                poll = { polls++; MathTypesetting.Result.EMPTY },
+            )
+        }
+        assertEquals(MathTypesetting.Result.EMPTY, answer)
+        assertEquals(1, polls)
+    }
+
 }
 
 class FormulaPanTest {
@@ -514,6 +575,26 @@ class FormulaPanDragTest {
         drag.take(hits(hit()))
         assertTrue(drag.offer(pointers = 1, dx = -40f, dy = 3f, slop = slop, held = true))
         assertTrue(drag.panning)
+    }
+
+    @Test
+    fun `a box whose range can never be measured gives the touch back`() {
+        // `refused` cannot hand off without a range to be pinned against, so
+        // a claim held on a null range consumes the touch for the rest of the
+        // gesture while writing nothing — no pan, no turn, no scroll.
+        val drag = FormulaPanDrag()
+        drag.take(hits(hit()))
+        assertTrue(drag.offer(pointers = 1, dx = -40f, dy = 3f, slop = slop, held = true))
+        assertTrue(drag.needsRange)
+
+        drag.give(null, 100f)
+
+        assertFalse(drag.panning)
+        assertFalse(drag.needsRange)
+        assertNull(drag.hit)
+        assertEquals(FormulaPanDrag.Mode.PASSED, drag.mode)
+        // And the drag is settled for this touch, not re-read every frame.
+        assertFalse(drag.offer(pointers = 1, dx = -60f, dy = 3f, slop = slop, held = true))
     }
 
     @Test

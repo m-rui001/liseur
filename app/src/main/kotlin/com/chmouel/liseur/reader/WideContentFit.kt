@@ -2,6 +2,7 @@ package com.chmouel.liseur.reader
 
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.shared.ExperimentalReadiumApi
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Keeps content that is wider than the page from painting over the next one.
@@ -77,8 +78,16 @@ internal object WideContentFit {
             document.head.appendChild(css);
             state.styleEl = css;
             installed = true;
-            if (!css.sheet) return "blocked";
           }
+          // A stylesheet the book's Content-Security-Policy turned down is
+          // still an element and still connected, so asking only on the pass
+          // that installed it means every later pass sails through and
+          // starts marking tables that nothing will constrain — reporting
+          // the page moved when it cannot have, and then reporting it stable
+          // while the table still bleeds onto the page after it. The
+          // question belongs on every pass, as it already does in
+          // SelectionHandleFix and FootnoteLayout.
+          if (!state.styleEl.sheet) return "blocked";
 
           function contentWidth(el) {
             var s = getComputedStyle(el);
@@ -126,7 +135,22 @@ internal object WideContentFit {
         }
     }
 
+    /**
+     * A cancelled caller is let go, as in
+     * [com.chmouel.liseur.reader.footnotes.FootnoteLayout] and
+     * [SelectionHandleFix]: `runCatching` would swallow the cancellation
+     * along with the failures, so a navigator being replaced would read as
+     * a page that failed to answer.
+     */
     @OptIn(ExperimentalReadiumApi::class)
     internal suspend fun apply(navigator: EpubNavigatorFragment): Result =
-        parse(runCatching { navigator.evaluateJavascript(SCRIPT) }.getOrNull())
+        parse(
+            try {
+                navigator.evaluateJavascript(SCRIPT)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (refused: Exception) {
+                null
+            },
+        )
 }

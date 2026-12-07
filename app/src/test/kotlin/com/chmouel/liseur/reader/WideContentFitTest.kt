@@ -71,6 +71,22 @@ class WideContentFitTest {
 
     @Test
     fun `a stylesheet the book's policy refused is reported rather than assumed`() {
-        assertTrue(WideContentFit.SCRIPT.contains("if (!css.sheet) return \"blocked\""))
+        // Asked on every pass, not only on the one that installed it: a
+        // refused stylesheet stays an element and stays connected, so a
+        // check inside the install block is never reached again and every
+        // later pass marks tables that nothing will constrain.
+        val afterInstall = WideContentFit.SCRIPT
+            .substringAfter("state.styleEl = css;")
+            .substringBefore("function contentWidth")
+        assertTrue(
+            "the blocked check must sit outside the install block, was: $afterInstall",
+            afterInstall.contains("if (!state.styleEl.sheet) return \"blocked\""),
+        )
+        // And the install block must not still be answering it from inside,
+        // which would mean the later pass never asks.
+        val installBlock = WideContentFit.SCRIPT
+            .substringAfter("if (!state.styleEl || !state.styleEl.isConnected) {")
+            .substringBefore("state.styleEl = css;")
+        assertFalse(installBlock.contains("return \"blocked\""))
     }
 }

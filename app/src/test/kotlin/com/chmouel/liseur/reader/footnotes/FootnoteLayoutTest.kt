@@ -174,6 +174,35 @@ class FootnoteLayoutTest {
         assertTrue(FootnoteLayout.SCRIPT.contains("localFragment"))
     }
 
+    @Test
+    fun `a pass that un-hid a note says the page moved`() {
+        // The layout script that runs next cannot see the reveal — the
+        // attribute is already off — so it answers "stable" for a page where
+        // a display:none block has just become visible.
+        assertEquals(
+            FootnoteLayout.Result.CHANGED,
+            FootnoteLayout.settled(revealed = true, result = FootnoteLayout.Result.STABLE),
+        )
+    }
+
+    @Test
+    fun `a pass that revealed nothing answers what the layout pass said`() {
+        assertEquals(
+            FootnoteLayout.Result.STABLE,
+            FootnoteLayout.settled(revealed = false, result = FootnoteLayout.Result.STABLE),
+        )
+        // A refusal is still a refusal: a page whose stylesheet was turned
+        // down has not moved, whatever was revealed before the question.
+        assertEquals(
+            FootnoteLayout.Result.BLOCKED,
+            FootnoteLayout.settled(revealed = true, result = FootnoteLayout.Result.BLOCKED),
+        )
+        assertEquals(
+            FootnoteLayout.Result.CHANGED,
+            FootnoteLayout.settled(revealed = true, result = FootnoteLayout.Result.CHANGED),
+        )
+    }
+
     /** The words of a `var NAME = [...]` list in the script. */
     private fun scriptWords(name: String): Set<String> {
         val list = Regex("var $name = \\[([^\\]]*)]")

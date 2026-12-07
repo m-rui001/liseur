@@ -31,6 +31,28 @@ class FootnoteResolverTest {
     }
 
     @Test
+    fun `finds a note whose id had to be percent-encoded to be linked`() {
+        // The layout pass hides notes by decodeURIComponent(id) and the
+        // reveal script looks them up the same way, while the fragment
+        // handed here is a URL's and keeps its escapes. A CJK edition's
+        // `id="注 1"` is reached as `#%E6%B3%A8%201`; without this the note
+        // is hidden and the tap jumps chapters instead.
+        val html = """
+            <body><aside id="注 1"><p>A gloss in Chinese.</p></aside></body>
+        """.trimIndent()
+        val note = FootnoteResolver.noteAt(html, "%E6%B3%A8%201")!!
+        assertTrue(note, note.contains("A gloss in Chinese."))
+    }
+
+    @Test
+    fun `a plus in an id is not read as a space`() {
+        // URLDecoder would turn this into "a b" and look up nothing.
+        val html = """<body><aside id="a+b"><p>Plus.</p></aside></body>"""
+        val note = FootnoteResolver.noteAt(html, "a%2Bb")!!
+        assertTrue(note, note.contains("Plus."))
+    }
+
+    @Test
     fun `finds a note marked only with an ARIA role`() {
         val html = """
             <body><div id="fn3" role="doc-endnote"><p>A note by role alone.</p></div></body>

@@ -377,6 +377,8 @@ fun ReaderScreen(
     moves: IssuedMoves,
     prefsFlow: StateFlow<ReaderPrefs>,
     readingTheme: ReaderTheme,
+    /** How the app is drawn, for the one swatch that has to answer that. */
+    appIsDark: Boolean,
     typographyIsOwnFlow: StateFlow<Boolean>,
     progressFlow: StateFlow<ReaderProgress?>,
     jumpBackFlow: StateFlow<ReaderViewModel.JumpBack?>,
@@ -2662,7 +2664,17 @@ fun ReaderScreen(
                             // because the turn it refuses is already a page
                             // lifted off the book by the time it could be
                             // given back.
-                            val panning = if (!chromeDrawn() && selection == null &&
+                            // A claim already made is not re-read. The gate
+                            // below reads the *total* travel, so a pan that
+                            // drifts diagonal half way through would stop
+                            // looking sideways and the drag would be handed
+                            // to the page turn underneath it — a turn begun
+                            // under a formula the reader is still panning,
+                            // with its lift swallowed by the branch above.
+                            // This is the claim FormulaPanDrag documents:
+                            // decided once, held until the fingers leave.
+                            val panning = formulaPan.panning || if (
+                                !chromeDrawn() && selection == null &&
                                 tappedSelection == null && PageTurnDrag.sideways(travelled.x, travelled.y)
                             ) {
                                 // The page has not said what is under the
@@ -3440,7 +3452,7 @@ fun ReaderScreen(
     if (sheet == ReaderSheet.TYPOGRAPHY) {
         TypographySheet(
             prefs = prefs,
-            readingTheme = readingTheme,
+            appIsDark = appIsDark,
             readingCss = readingCss,
             onFontSelected = onPrefsAction.setFont,
             onFontSizeChanged = onPrefsAction.setFontSize,

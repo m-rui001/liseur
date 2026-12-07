@@ -395,11 +395,158 @@ keystore.properties 是**故意报错**的——于是打标签触发的发布�
 
 ---
 
+## 11. "跟随应用"色板在说谎
+
+### 问题
+
+`ReadingThemeRow` 画 Auto 色板时用的是 `choice.palette ?: resolved`，而调用方传进来的
+`resolved` 是**当前所选纸张**（`prefs.themeChoice.resolve(appIsDark)`）。于是：一个应用处于深色、
+但显式选了柠檬绿的读者，看到的 Auto 色板是**柠檬绿**——可点下去得到的是深色页。色板回答的是
+"你现在选的是什么"，而它该回答的是"点我会得到什么"。
+
+### 做了什么
+
+- `ReadingThemeRow` 不再收 `resolved`，改收 `appIsDark: Boolean`，自己在内部算
+  `ReaderThemeChoice.FOLLOW_APP.resolve(appIsDark)`。**把"跟随应用会得到什么"这件事收进唯一
+  一处**，调用方就没有机会再传错——两个调用方（设置页与阅读器里的 Aa 面板）都曾传错同一个值。
+- `TypographySheet` / `ReaderScreen` / `ReaderActivity` 把 `appIsDark` 一路传下去。
+
+---
+
+## 12. 阅读外观预览卡片现在被像素级测试盯住
+
+### 问题
+
+预览卡片的意义是"选之前先看一眼这张纸长什么样"。它出过一次**纸色正确、字几乎看不见**的
+状态——源码里颜色一直是对的，所以任何纯 JVM 测试都看不见，只有截图能发现。
+
+### 做了什么
+
+- 预览卡片从 `Box(Modifier.clip().background(纸色))` 改成
+  `Surface(color = 纸色, contentColor = 墨色, shape = …)`，与**唯一渲染正确的**色板走同一个机制：
+  墨色既显式写在每个 `Text` 上，也进了 `LocalContentColor`，两条路不会再各自漂走。
+- `ReadingPreview` 从 `private` 改成 `internal`，卡片加了一个 `testTag`。
+- 新增 `ReadingPreviewRenderTest`：用 Robolectric 的**原生图形**真的把卡片画出来，对
+  `ReaderTheme` 的每一项数"接近纸色的像素"和"接近墨色的像素"——**两个都数**，因为只查最暗像素
+  会在深色纸上被纸色本身骗过去，只查最亮像素会在浅色纸上被同样的方式骗过去。
+- 为此新增了两个**仅测试用**的依赖：`androidx.compose.ui:ui-test-junit4`（测试）与
+  `androidx.compose.ui:ui-test-manifest`（debug）。两者都来自 Google Maven，MIT 许可，
+  不进 release APK，不影响 F-Droid 的可复现构建。
+- 变异验证过：把墨色改成纸色、或把纸色改成墨色，这个测试都会失败。
+
+---
+
+## 13. `WideContentFit` 的 CSP 检查只问一次，之后再也不问
+
+### 问题
+
+`if (!css.sheet) return "blocked"` 写在「装样式表」的分支**里面**，而 `state.styleEl = css`
+是**无条件**赋值的。被书的 Content-Security-Policy 拒掉的 `<style>` 仍然是一个元素、仍然
+`isConnected`，所以从第二趟开始那个分支整个被跳过，`blocked` 再也不会被问到——后续每一趟都
+照常去量、去写 `data-liseur-fit`，而**没有任何样式表会遵守它**：先报一次「页面动了」（触发
+一次没必要的重新定位），然后一直报「没变」，而那张表其实仍然画到下一页上。
+
+### 做了什么
+
+把检查提到分支外面，每一趟都问：
+`if (!state.styleEl.sheet) return "blocked";`。这正是 `SelectionHandleFix` 与
+`FootnoteLayout` 早就写好的形状——三者里只有 `WideContentFit` 是例外。
+测试从「脚本里含这串字符」（改前改后都通过）改成断言**位置**：必须在安装分支之后、
+`contentWidth` 之前，且安装分支里不能再有 `return "blocked"`。变异回旧写法，测试失败。
+
+---
+
+## 14. 数学排版的预算耗尽时，答的是「没动」
+
+### 问题
+
+渲染是一条**页内**的定时器切片链，一旦武装起来就会自己跑完。`apply` 的等待有 20 秒预算，
+预算耗尽时返回 `Result.FAILED`——而 `repairPage` 读 `FAILED` 与读「页面没动」是同一件事。
+于是引用域在一条**还在往页面里换公式**的链上关掉了，导航器把这次位移读成读者没翻过的一页，
+他们的位置再也不会被放回去。这个类自己的 KDoc 把这种结局称作
+「比等着更糟的唯一一种结果」——预算就是为它设的，但超时落在了那个不安全的答案上。
+
+### 做了什么
+
+- 预算耗尽时返回 `Result.CHANGED`（「页面可能动过」，唯一会让调用方重新定位的答案）。
+- 把等待循环抽成纯函数 `awaitSettled(budgetMs, pollMs, now, sleep, poll)`，时钟与 delay 都是
+  参数，所以「预算用完答什么」可以不靠导航器与 WebView 就测到。新增三条测试：一直 `LOADING`
+  → 答 `CHANGED` 且等待确实有界；`LOADING` 后 `DONE` → 答 `DONE`；一上来就 `EMPTY` → 答
+  `EMPTY` 且一次都不睡。变异回 `FAILED`，测试失败。
+
+---
+
+## 15. 注入脚本的 `runCatching` 把取消也吞了
+
+### 问题
+
+`MathTypesetting.once` 与 `WideContentFit.apply` 用
+`runCatching { navigator.evaluateJavascript(SCRIPT) }.getOrNull()`。`runCatching` 连
+`CancellationException` 一起吞，于是「导航器正在被替换」会读成「页面没回答」——前者的
+`apply` 还会在一个已死的协程上继续轮询 20 秒。`SelectionHandleFix` 与 `FootnoteLayout`
+都专门把取消重新抛出去并写了原因，只有这两个没有。
+
+### 做了什么
+
+两处都改成与那两个同形的 `try / catch (CancellationException) { throw } / catch (Exception) { null }`。
+
+---
+
+## 16. 第二轮复核修的五个
+
+- **`EndpaperContinuation`**：读完的**无系列**书，`shelf` 为空 → `completion` 落到 `IN_PROGRESS`
+  → `noNextInLibrary = true`，于是在尾页显示「这个系列在书架上没有下一卷」——一个读者根本没有的
+  系列。加 `seriesName != null` 门。
+- **`FootnoteResolver.noteAt`**：注入的排版脚本按 `decodeURIComponent(id)` 藏/找注脚，而这里拿到的
+  是 URL 的 fragment（**保留转义**）并直接 `getElementById`。中日韩版本里 `id="注 1"` 以
+  `#%E6%B3%A8%201` 链接时，注脚被藏起来却永远找不到，点一下就跳章——正是这个文件存在的理由要防的
+  事。先按原样查、再按解码后查；解码自己写（`URLDecoder` 会把 `+` 读成空格）。
+- **`FormulaPanDrag.give`**：range 为 null 时只清 `range`，`mode` 仍停在 `PANNING`；而 `refused`
+  没有 range 就无法交接，所以**没有下一个盒子可等**——这一下触摸的余下部分被吞掉，既不平移、
+  也不翻页、也不滚动。改为 null 时释放并置 `PASSED`。
+- **`FootnoteLayout.apply(keep)`**：先揭示注脚（摘掉属性）再跑排版脚本，而脚本按属性找「之前标记
+  的」与「想要的」两个集合——揭示的那一个两边都不在，于是答 `STABLE`，尽管一个 `display:none`
+  的块刚变成可见、它下面的一切都挪了位。抽出纯函数 `settled(revealed, result)`：`revealed &&
+  STABLE → CHANGED`。
+- **`ReaderScreen` 触摸循环**：`panning` 的门每帧按**总位移**判 `sideways`，所以一次已经成立的
+  公式平移在手指斜出去之后会不再像横向，被交给下面的翻页——在读者还在平移的公式上翻了一页。
+  改为 `formulaPan.panning || (…)`，与 `FormulaPanDrag` 文档里「定了就不放，直到手指离开」一致。
+
+## 复核过但故意没改：`ResourceAddress.href` 丢origin
+
+`relative()` 对任何带 `://` 的地址都丢掉 origin 再当出版方相对路径用，`href()` 也在内，
+所以 `<img src="https://example.com/plate.png">` 会变成 `plate.png`。**没有改**：字节是从
+`publication.get()` 读的，不是从网络，所以最坏情况是打开书里一个**重名的本地文件**，不是
+「打开读者没点的网络图片」；而 `shows`/`canonicalPath` 共享同一个 `relative()`，收紧它要先拆开
+两条语义，风险大于收益。
+
+## 复核过但故意没改：精确锚点分支的 `localDirty`
+
+`domain/ReadingStateMerge.kt` 的精确锚点分支用 `localDirty` 判定冲突，而它上方注释写的是
+「如果这台设备也动了」。两者确实对不上，而且 `localDirty && !movedFrom(...)` 是可达的
+（`ReadingProgressDao.renameRevision` 会因为一次被拒的重复 id 而推高 `local_revision`，
+页面并没有动）。
+
+但**没有改**，因为两个方向的风险不对称：
+
+- 现状（脏但没动 → `Conflict`）：远端位置这次不落地，两边都留着，下次开书时取较远的一个。
+  **不丢位置**，只是暂时旧。
+- 改成 `localDirty && movedFrom(baseline, local, LOCAL_MOVE_EPSILON)`：本机移动量**小于**
+  该阈值时会被判成「没动」→ `Pull` → 那次移动被**丢弃**。这正是精确同步存在的理由要防的事。
+
+而真正「零容差」的写法在这个结构里写不出来：`movedFrom` 比的是 `progression`（`Double`），
+`abs(agreed - now) >= 0.0` 恒真，`ReadingBaseline` 也不带精确锚点可比。所以现状是**偏安全
+的一侧**，改动需要先有一个能在设备上验证的方案，不该凭推测动同步不变量。
+
+---
+
 ## 我没有碰的东西
 
 - **同步不变量**：`domain/ReadingStateMerge.kt`、liseur-sync 的 append-only 日志、
   注释的"先存字节再发送"、账号换钥与按账号清理，全部未改动。
-- **依赖与 F-Droid 兼容性**：没有新增任何 Gradle 依赖（KaTeX 是 `assets/` 里的文件，不是依赖），
+- **依赖与 F-Droid 兼容性**：release 构建没有任何新增依赖（KaTeX 是 `assets/` 里的文件，不是依赖；
+  第 12 条新增的两个 `androidx.compose.ui:ui-test-*` 只在 `testImplementation` /
+  `debugImplementation` 里，不进 release APK），
   没有加 LCP、追踪、统计、Google Play 服务，也没有新增任何网络端点。
   `dependenciesInfo` 与 `jniLibs.keepDebugSymbols` 这两处可复现构建相关的设置原样保留。
 - **服务端契约边界**：`data/remote/` 与 `RemoteRouter` 的分层没有被绕过。

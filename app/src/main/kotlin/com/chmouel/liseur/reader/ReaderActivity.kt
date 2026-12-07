@@ -412,6 +412,7 @@ class ReaderActivity : FragmentActivity() {
                                     moves = moves,
                                     prefsFlow = viewModel.prefs,
                                     readingTheme = readingTheme,
+                                    appIsDark = appIsDark,
                                     typographyIsOwnFlow = viewModel.typographyIsOwn,
                                     progressFlow = viewModel.progress,
                                     jumpBackFlow = viewModel.jumpBack,

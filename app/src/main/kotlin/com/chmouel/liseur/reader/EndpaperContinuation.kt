@@ -129,7 +129,13 @@ internal fun endpaperContinuation(
         seriesName = seriesName,
         finishedVolume = finishedVolume,
         missingIndex = offer.missingIndex,
-        noNextInLibrary = !hasOffer && completion == SeriesCompletion.IN_PROGRESS,
+        // Only a book that *is* in a series can be waiting on a next
+        // volume. A finished standalone has no shelf to be in progress, so
+        // `completion` falls back to IN_PROGRESS and this would otherwise
+        // tell the reader that a series they do not own has no next volume
+        // in their library.
+        noNextInLibrary =
+            seriesName != null && !hasOffer && completion == SeriesCompletion.IN_PROGRESS,
         seriesCompletion = if (hasOffer) SeriesCompletion.IN_PROGRESS else completion,
     )
 }

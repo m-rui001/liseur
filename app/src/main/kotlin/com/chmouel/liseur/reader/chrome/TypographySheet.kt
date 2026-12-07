@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import com.chmouel.liseur.R
 import com.chmouel.liseur.data.settings.ReadingFont
 import com.chmouel.liseur.data.settings.ReaderPrefs
-import com.chmouel.liseur.data.settings.ReaderTheme
 import com.chmouel.liseur.data.settings.ReaderThemeChoice
 import com.chmouel.liseur.data.settings.ReadingCss
 import com.chmouel.liseur.ui.LiseurModalBottomSheet
@@ -66,7 +65,16 @@ import com.chmouel.liseur.ui.windowWidth
 @Composable
 fun TypographySheet(
     prefs: ReaderPrefs,
-    readingTheme: ReaderTheme,
+    /**
+     * How the app is drawn, which is what the Auto swatch is painted in.
+     *
+     * This used to be the page's own theme, handed down as `readingTheme`
+     * and passed straight to [ReadingThemeRow] — which is how a swatch
+     * meant to answer "what would this give me" came to answer "what am
+     * I on". There is deliberately nothing here that could be mistaken for
+     * that value again.
+     */
+    appIsDark: Boolean,
     readingCss: ReadingCss,
     onFontSelected: (ReadingFont) -> Unit,
     onFontSizeChanged: (Double) -> Unit,
@@ -93,7 +101,7 @@ fun TypographySheet(
             if (!reshapeable) FixedLayoutNotice()
             ReadingThemeRow(
                 selected = prefs.themeChoice,
-                resolved = readingTheme,
+                appIsDark = appIsDark,
                 onSelected = onThemeSelected,
             )
             ReadingFontSizeSlider(

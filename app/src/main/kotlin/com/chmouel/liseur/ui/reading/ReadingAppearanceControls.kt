@@ -116,19 +116,24 @@ fun FixedLayoutNotice() {
 /**
  * The reading themes, as swatches of themselves.
  *
- * [resolved] is what the page is actually set in, which for
- * [ReaderThemeChoice.FOLLOW_APP] is not something the choice can say on
- * its own — so the Auto swatch borrows those colours and marks itself
- * with an icon rather than the "Aa" the fixed themes show. Selection is
- * compared on the choice, so sitting on Auto in the dark and having
- * asked for Dark outright stay visibly different states.
+ * [appIsDark] is how the app is drawn, which is the only thing
+ * [ReaderThemeChoice.FOLLOW_APP] needs to know to have a colour — so the
+ * Auto swatch is painted in what following the app *would* give, and
+ * marked with an icon rather than the "Aa" the fixed themes show. It is
+ * deliberately not painted in what the page currently is: a reader who
+ * has chosen Lemon and then looks at Auto is being shown what tapping
+ * Auto would do, and a swatch that answered with Lemon would say the
+ * opposite. Selection is compared on the choice, so sitting on Auto in
+ * the dark and having asked for Dark outright stay visibly different
+ * states.
  */
 @Composable
 fun ReadingThemeRow(
     selected: ReaderThemeChoice,
-    resolved: ReaderTheme,
+    appIsDark: Boolean,
     onSelected: (ReaderThemeChoice) -> Unit,
 ) {
+    val followApp = ReaderThemeChoice.FOLLOW_APP.resolve(appIsDark)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ReadingSectionLabel(stringResource(R.string.settings_theme))
         Row(
@@ -138,7 +143,7 @@ fun ReadingThemeRow(
                 .horizontalScroll(rememberScrollState()),
         ) {
             ReaderThemeChoice.entries.forEach { choice ->
-                val palette = choice.palette ?: resolved
+                val palette = choice.palette ?: followApp
                 val isSelected = choice == selected
                 val label = stringResource(choice.label)
                 Surface(
